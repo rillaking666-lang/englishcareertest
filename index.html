@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>英专生职业DNA：测测你的“语言隐藏人格”</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary: #1a3a5f;
+            --accent: #d4af37;
+            --bg: #f9fbfd;
+            --card: #ffffff;
+            --text: #2c3e50;
+        }
+
+        body {
+            font-family: 'Optima', 'Candara', 'PingFang SC', serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0; padding: 15px;
+            display: flex; justify-content: center; align-items: center;
+            min-height: 100vh;
+        }
+
+        #app {
+            background: var(--card);
+            width: 100%; max-width: 650px;
+            padding: 40px; border-radius: 16px;
+            box-shadow: 0 10px 40px rgba(26,58,95,0.1);
+            position: relative; overflow: hidden;
+        }
+
+        #app::before {
+            content: ""; position: absolute; top: 0; left: 0; right: 0; height: 6px;
+            background: linear-gradient(90deg, var(--primary), var(--accent));
+        }
+
+        .screen { display: none; animation: slideUp 0.6s ease-out; }
+        .active { display: block; }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+        h1 { font-size: 1.6rem; text-align: center; margin-bottom: 10px; color: var(--primary); }
+        .intro-text { text-align: center; color: #666; font-style: italic; margin-bottom: 30px; }
+
+        .progress-container { margin-bottom: 30px; }
+        .progress-bar { height: 4px; background: #eee; border-radius: 2px; }
+        .progress-fill { height: 100%; background: var(--accent); transition: width 0.4s; width: 0%; }
+        .q-num { font-size: 0.85rem; color: var(--accent); font-weight: bold; margin-bottom: 8px; }
+
+        .q-content { font-size: 1.15rem; line-height: 1.6; margin-bottom: 30px; min-height: 70px; font-weight: 500; }
+
+        .options { display: grid; gap: 12px; }
+        button {
+            padding: 15px; border: 1px solid #e0e6ed; border-radius: 10px;
+            background: white; cursor: pointer; transition: all 0.2s;
+            font-size: 0.95rem; color: var(--text);
+        }
+        button:hover { background: var(--bg); border-color: var(--primary); transform: translateX(5px); }
+        
+        .start-btn { background: var(--primary); color: white; border: none; width: 100%; padding: 18px; font-size: 1.1rem; border-radius: 10px; cursor: pointer; }
+
+        .fun-tag { 
+            display: inline-block; background: #fff5d7; color: #856404;
+            padding: 6px 15px; border-radius: 20px; font-weight: bold;
+            margin: 15px 0; font-size: 1.1rem; border: 1px dashed var(--accent);
+        }
+
+        #letter-box {
+            background: #f8f9fa; border: 1px solid #e9ecef; padding: 25px;
+            border-radius: 8px; font-family: 'Courier New', Courier, monospace;
+            font-size: 0.85rem; line-height: 1.5; color: #333;
+            white-space: pre-wrap; margin: 20px 0; text-align: left;
+        }
+
+        .chart-container { width: 100%; max-width: 400px; margin: 0 auto; }
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <div id="welcome" class="screen active">
+        <h1>英专生职业 DNA 测试</h1>
+        <p class="intro-text">"Beyond Translation: Discover Your Linguistic Superpower"</p>
+        <p style="font-size: 0.9rem; line-height: 1.8;">
+            你以为你只是个“翻译机器”？<br>
+            在这个 AI 时代，你的语言逻辑、文化同理心和跨界统筹力才是核心资产。<br>
+            通过 15 道深度测评，解锁你的专属职业画像。
+        </p>
+        <button class="start-btn" onclick="startQuiz()">进入测评</button>
+    </div>
+
+    <div id="quiz" class="screen">
+        <div class="progress-container">
+            <div class="q-num" id="q-count">QUESTION 01</div>
+            <div class="progress-bar"><div class="progress-inner progress-fill" id="p-bar"></div></div>
+        </div>
+        <div class="q-content" id="q-text">加载中...</div>
+        <div class="options">
+            <button onclick="handle(4)">非常符合 / Strongly Agree</button>
+            <button onclick="handle(3)">比较符合 / Agree</button>
+            <button onclick="handle(1)">不太符合 / Disagree</button>
+            <button onclick="handle(0)">完全不符 / Strongly Disagree</button>
+        </div>
+    </div>
+
+    <div id="result" class="screen">
+        <h1>测评分析报告</h1>
+        <div style="text-align:center;">
+            <div id="res-tag" class="fun-tag"></div>
+        </div>
+        <div class="chart-container">
+            <canvas id="careerChart"></canvas>
+        </div>
+        <div style="margin-top:20px;">
+            <h3 style="font-size:1rem; border-left:4px solid var(--primary); padding-left:10px;">推荐求职信草案 (Draft)</h3>
+            <div id="letter-box"></div>
+        </div>
+        <button onclick="location.reload()" style="width:100%; margin-top:15px; border:none; color:#999; background:none; cursor:pointer;">重新测试</button>
+    </div>
+</div>
+
+<script>
+    const questions = [
+        { q: "我热衷于拆解长难句，并研究其背后的认知语义逻辑。", c: "Academic" },
+        { q: "我享受阅读英文原著并分析作者在文字中埋下的文化隐喻。", c: "Academic" },
+        { q: "我希望未来能在一个安静的环境中深耕语言学或教育心理学。", c: "Academic" },
+        { q: "我能迅速捕捉外方在沟通中“话里有话”的商业意图。", c: "Business" },
+        { q: "我喜欢在跨国合作中担任商务说客，用英语达成业绩指标。", c: "Business" },
+        { q: "比起翻译文献，我更喜欢在快节奏的市场环境中进行项目对接。", c: "Business" },
+        { q: "我擅长用英语在社交平台上输出有感染力、带梗的内容。", c: "Creative" },
+        { q: "我对手游、美剧的本地化翻译（意译）充满创作冲动。", c: "Creative" },
+        { q: "我希望用语言作为画笔，构建有个人风格的英文内容。", c: "Creative" },
+        { q: "我对术语的一致性有强迫症，哪怕是一个标点符号的误差。", c: "Analytical" },
+        { q: "我擅长利用 CAT 工具或 AI 辅助工具进行大规模文本质检。", c: "Analytical" },
+        { q: "我更倾向于处理法律、医学或工程领域的硬核技术文献。", c: "Analytical" },
+        { q: "我能冷静地组织多国嘉宾的线上会议，平衡各方时差和需求。", c: "Strategic" },
+        { q: "我倾向于在国际组织中协调流程，而非单纯执行任务。", c: "Strategic" },
+        { q: "我擅长把复杂的项目需求拆解成清晰的英文分工文档。", c: "Strategic" }
+    ];
+
+    let current = 0;
+    let scores = { Academic: 0, Business: 0, Creative: 0, Analytical: 0, Strategic: 0 };
+
+    const funTags = {
+        Academic: "📖 学术界的“语言显微镜”",
+        Business: "🤝 穿着西装的“地道沟通官”",
+        Creative: "🎨 脑洞大开的“文化炼金术士”",
+        Analytical: "⚖️ 精准打击的“文本质检专家”",
+        Strategic: "🌍 运筹帷幄的“国际协调枢纽”"
+    };
+
+    const templates = {
+        Academic: "Dear Hiring Manager,\n\nDriven by a profound passion for linguistic nuances and pedagogical research, I am eager to apply for the [Teacher/Research Assistant] role. My analytical rigor in Applied Linguistics allows me to bridge complex theories with practical learning outcomes. I look forward to contributing my academic insights to your prestigious institution.",
+        Business: "Dear Hiring Manager,\n\nI am writing to express my strong interest in the [Overseas Account Manager/Business Developer] position. With a strategic command of English and a keen sensitivity to cross-cultural business dynamics, I excel at facilitating international partnerships and driving market expansion. I am ready to turn linguistic fluency into business impact.",
+        Creative: "Dear Hiring Manager,\n\nAs a candidate who views language as a creative medium, I am excited to apply for the [Content Creator/Localization Specialist] position. I specialize in crafting narratives that resonate globally, ensuring cultural relevance beyond mere literal translation. I am eager to bring my storytelling expertise to [Company Name].",
+        Analytical: "Dear Hiring Manager,\n\nMy meticulous attention to detail and passion for technical accuracy make me an ideal fit for the [Technical Translator/Legal Analyst] role. I pride myself on maintaining linguistic integrity within complex terminology systems. I am prepared to deliver professional-grade precision for your team's most demanding projects.",
+        Strategic: "Dear Hiring Manager,\n\nI am writing to apply for the [Project Coordinator/International Affairs Specialist] role. My strength lies in my ability to navigate the complexities of global collaboration through effective strategic communication. I have a proven ability to manage multifaceted tasks and ensure seamless coordination among diverse international teams."
+    };
+
+    function startQuiz() {
+        document.getElementById('welcome').classList.remove('active');
+        document.getElementById('quiz').classList.add('active');
+        updateQ();
+    }
+
+    function updateQ() {
+        document.getElementById('q-count').innerText = `QUESTION ${String(current + 1).padStart(2, '0')}`;
+        document.getElementById('p-bar').style.width = (current / questions.length * 100) + "%";
+        document.getElementById('q-text').innerText = questions[current].q;
+    }
+
+    function handle(pts) {
+        scores[questions[current].c] += pts;
+        current++;
+        if(current < questions.length) updateQ();
+        else showResult();
+    }
+
+    function showResult() {
+        document.getElementById('quiz').classList.remove('active');
+        document.getElementById('result').classList.add('active');
+        
+        const sorted = Object.entries(scores).sort((a,b) => b[1] - a[1]);
+        const top = sorted[0][0];
+
+        document.getElementById('res-tag').innerText = funTags[top];
+        document.getElementById('letter-box').innerText = templates[top];
+
+        const ctx = document.getElementById('careerChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'radar',
+            data: {
+                labels: ['学术研究', '商务市场', '创意传播', '技术分析', '统筹协调'],
+                datasets: [{
+                    data: [scores.Academic, scores.Business, scores.Creative, scores.Analytical, scores.Strategic],
+                    backgroundColor: 'rgba(212, 175, 55, 0.2)',
+                    borderColor: '#d4af37',
+                    borderWidth: 2,
+                    pointBackgroundColor: '#1a3a5f'
+                }]
+            },
+            options: {
+                scales: { r: { min: 0, max: 12, ticks: { display: false } } },
+                plugins: { legend: { display: false } }
+            }
+        });
+    }
+</script>
+</body>
+</html>
